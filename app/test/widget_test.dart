@@ -603,6 +603,17 @@ void main() {
     expect(info!.downloadUrl, contains('/releases/latest'));
   });
 
+  test('GitHub 直链可生成加速镜像地址，非 GitHub 链接不加速', () {
+    const String apk =
+        'https://github.com/o/r/releases/download/v1.0.0/x.apk';
+    final String? mirror = acceleratedDownloadUrl(apk);
+    expect(mirror, isNotNull);
+    expect(mirror, startsWith(downloadMirrorPrefixes.first));
+    expect(mirror!.endsWith(apk), isTrue);
+
+    expect(acceleratedDownloadUrl('https://example.com/x.apk'), isNull);
+  });
+
   test('只有更高版本才提示，已忽略的版本不再提示', () {
     expect(shouldPromptUpdate(latest: '1.1.0', current: '1.0.0'), isTrue);
     expect(shouldPromptUpdate(latest: '1.0.0', current: '1.0.0'), isFalse);

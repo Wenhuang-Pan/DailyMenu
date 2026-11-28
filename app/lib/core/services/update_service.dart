@@ -32,6 +32,85 @@ final Uri _releasePageUri = Uri.parse(
   'https://github.com/$updateRepoOwner/$updateRepoName/releases/latest',
 );
 
+/// GitHub Release 下载加速节点。
+///
+/// WHY: 国内直连 GitHub Releases 通常只有几十 KB/s，
+/// 经国内节点中转能明显变快；不同地区/运营商速度差异大，
+/// 没有绝对最快的节点，所以内置多个让用户自己选，而不是写死一个。
+class GithubProxy {
+  const GithubProxy({
+    required this.id,
+    required this.name,
+    required this.prefix,
+  });
+
+  /// 节点标识，用于持久化用户选择。
+  final String id;
+
+  /// 展示名称。
+  final String name;
+
+  /// 代理前缀；「直连」为空串。
+  final String prefix;
+}
+
+/// 内置加速节点，顺序即展示顺序；首项为直连兜底。
+const List<GithubProxy> downloadProxies = <GithubProxy>[
+  GithubProxy(id: 'direct', name: '直连 GitHub', prefix: ''),
+  GithubProxy(
+    id: 'gh-proxy',
+    name: 'gh-proxy.com（推荐）',
+    prefix: 'https://gh-proxy.com/',
+  ),
+  GithubProxy(
+    id: 'mirror-ghproxy',
+    name: 'mirror.ghproxy.com',
+    prefix: 'https://mirror.ghproxy.com/',
+  ),
+  GithubProxy(
+    id: 'ghproxy-net',
+    name: 'ghproxy.net',
+    prefix: 'https://ghproxy.net/',
+  ),
+  GithubProxy(
+    id: 'gh-proxy-cc',
+    name: 'gh-proxy.cc',
+    prefix: 'https://gh-proxy.cc/',
+  ),
+  GithubProxy(
+    id: 'gh-proxy-ygxz',
+    name: 'gh-proxy.ygxz.in',
+    prefix: 'https://gh-proxy.ygxz.in/',
+  ),
+];
+
+/// 默认节点：实测国内明显快于直连。
+const String defaultDownloadProxyId = 'gh-proxy';
+
+/// 按 id 取节点，未知 id 回退默认节点（节点下架后旧存档仍可用）。
+GithubProxy proxyById(String? id) {
+  for (final GithubProxy proxy in downloadProxies) {
+    if (proxy.id == id) {
+      return proxy;
+    }
+  }
+  return downloadProxies.firstWhere(
+    (GithubProxy proxy) => proxy.id == defaultDownloadProxyId,
+  );
+}
+
+/// 给 GitHub 下载链接套上代理前缀；直连节点或非 GitHub 链接原样返回。
+///
+/// WHY: 只代理 github.com（Release 页面与 assets），
+/// API 请求绝不走代理，避免镜像不支持 REST 造成检查更新失败。
+String applyDownloadProxy(String url, {GithubProxy? proxy}) {
+  final GithubProxy node = proxy ?? proxyById(defaultDownloadProxyId);
+  if (url.isEmpty || node.prefix.isEmpty || !url.contains('github.com')) {
+    return url;
+  }
+  return '${node.prefix}$url';
+}
+
 List<int> _versionSegments(String version) {
   return version
       .trim()

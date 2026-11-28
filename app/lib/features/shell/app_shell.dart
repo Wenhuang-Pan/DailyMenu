@@ -43,7 +43,12 @@ class _AppShellState extends State<AppShell> {
     if (info == null || !mounted) {
       return;
     }
-    final bool skip = await showUpdateDialog(context, info);
+    final bool skip = await showUpdateDialog(
+      context,
+      info,
+      proxyId: state.downloadProxyId,
+      onProxySelected: state.setDownloadProxy,
+    );
     if (skip) {
       await state.skipVersion(info.version);
     }

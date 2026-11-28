@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../core/services/update_service.dart';
 import '../core/utils/date_utils.dart';
 import '../core/utils/unit_utils.dart';
 import '../data/models/dish.dart';
@@ -31,6 +32,7 @@ class AppState extends ChangeNotifier {
   bool _ready = false;
   bool _onboarded = false;
   String? _skippedVersion;
+  String _downloadProxyId = defaultDownloadProxyId;
 
   bool get ready => _ready;
 
@@ -39,6 +41,9 @@ class AppState extends ChangeNotifier {
 
   /// 用户主动忽略的版本号，启动静默检查时跳过该版本。
   String? get skippedVersion => _skippedVersion;
+
+  /// 更新下载加速节点 id，未知值由 [proxyById] 回退到默认节点。
+  String get downloadProxyId => _downloadProxyId;
 
   List<Dish> get dishes => List<Dish>.unmodifiable(_dishes);
 
@@ -56,6 +61,7 @@ class AppState extends ChangeNotifier {
     _dislikes = (settings['dislikes'] as List<dynamic>? ?? <dynamic>['香菜']).cast<String>();
     _onboarded = settings['onboarded'] == true;
     _skippedVersion = settings['skippedVersion'] as String?;
+    _downloadProxyId = settings['downloadProxyId'] as String? ?? defaultDownloadProxyId;
     _themeMode = ThemeMode.values.firstWhere(
       (ThemeMode m) => m.name == settings['themeMode'],
       orElse: () => ThemeMode.system,
@@ -508,6 +514,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 记录用户选择的下载加速节点，下次检查更新沿用。
+  Future<void> setDownloadProxy(String id) async {
+    if (id.isEmpty || id == _downloadProxyId) {
+      return;
+    }
+    _downloadProxyId = id;
+    await _persistSettings();
+    notifyListeners();
+  }
+
   String exportData() => _repo.exportJson();
 
   /// 完成首次引导：保存人数与忌口，并重排本周避免命中新忌口。
@@ -547,6 +563,7 @@ class AppState extends ChangeNotifier {
       'dislikes': _dislikes,
       'onboarded': _onboarded,
       'skippedVersion': _skippedVersion,
+      'downloadProxyId': _downloadProxyId,
       'themeMode': _themeMode.name,
       'checked': _checked.toList(),
       'favorites': _favorites.toList(),
