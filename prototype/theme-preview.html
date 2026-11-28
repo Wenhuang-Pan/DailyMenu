@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日菜单 · 三套配色对比</title>
+<style>
+/* ===== 对比页自身（中性，不与三套配色抢视觉） ===== */
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  background:#F2F2F0;color:#1A1A1A;padding:32px 24px 48px;line-height:1.5;
+}
+.head{max-width:1400px;margin:0 auto 24px}
+.head h1{font-size:22px;letter-spacing:.5px}
+.head p{font-size:13px;color:#666;margin-top:6px}
+.grid{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px}
+.col-head{display:flex;flex-direction:column;gap:2px;padding:0 4px}
+.col-head b{font-size:15px;display:flex;align-items:center;gap:6px}
+.col-head b .night{font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:999px;background:#1E1E2E;color:#FAB387;letter-spacing:0}
+.col-head span{font-size:11.5px;color:#777}
+.swatches{display:flex;gap:6px;padding:0 4px;flex-wrap:wrap}
+.sw{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#777}
+.sw i{width:26px;height:26px;border-radius:8px;border:1px solid rgba(0,0,0,.08);display:block}
+.phone{width:100%;max-width:320px;margin:0 auto;background:#1B1B1B;border-radius:34px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.screen{border-radius:27px;overflow:hidden;height:648px;display:flex;flex-direction:column}
+
+/* ===== 早期方案 A · 暖陶土（已选定为日间主题） ===== */
+.ta{
+  --bg:#FFFBF3; --surface:#FFFFFF; --border:#EFE2D2; --text:#1F1F1F; --sub:#8A7B68;
+  --primary:#C1502E; --primary-soft:#F9E9DF; --on-primary:#FFFFFF;
+  --accent:#2F5D50; --accent-soft:#E7F0EB; --on-accent:#FFFFFF; --chip:#F6EFE4;
+}
+/* ===== 早期方案 B · 极简黑白（Vercel Geist） ===== */
+.tb{
+  --bg:#FFFFFF; --surface:#FAFAFA; --border:#EBEBEB; --text:#171717; --sub:#6B6B6B;
+  --primary:#171717; --primary-soft:#F2F2F2; --on-primary:#FFFFFF;
+  --accent:#0070F3; --accent-soft:#EAF2FE; --on-accent:#FFFFFF; --chip:#F4F4F4;
+}
+
+/* ===== 方案 C · 深焙夜（Catppuccin Mocha） ===== */
+.tc{
+  --bg:#1E1E2E; --surface:#313244; --border:#45475A; --text:#CDD6F4; --sub:#A6ADC8;
+  --primary:#FAB387; --primary-soft:rgba(250,179,135,.16); --on-primary:#1E1E2E;
+  --accent:#94E2D5; --accent-soft:rgba(148,226,213,.14); --on-accent:#1E1E2E; --chip:#45475A;
+}
+
+/* ===== 方案 D · 森野绿（Radix Green + Sand） ===== */
+.td{
+  --bg:#FBFBF8; --surface:#FFFFFF; --border:#E7E6DF; --text:#1B211E; --sub:#6B756E;
+  --primary:#2E6B52; --primary-soft:#E6F0EA; --on-primary:#FFFFFF;
+  --accent:#B7791F; --accent-soft:#FBF0DC; --on-accent:#FFFFFF; --chip:#F1F1EA;
+}
+/* ===== 方案 E · 雾霭蓝（IBM Carbon / Tailwind Slate） ===== */
+.te{
+  --bg:#F8FAFC; --surface:#FFFFFF; --border:#E2E8F0; --text:#0F172A; --sub:#64748B;
+  --primary:#2563EB; --primary-soft:#E8EFFD; --on-primary:#FFFFFF;
+  --accent:#0F766E; --accent-soft:#E6F4F1; --on-accent:#FFFFFF; --chip:#F1F5F9;
+}
+/* ===== 方案 F · 麦芽琥珀（Radix Amber + Cream） ===== */
+.tf{
+  --bg:#FFFCF5; --surface:#FFFFFF; --border:#EFE6D6; --text:#231D14; --sub:#7A6E5C;
+  --primary:#B45309; --primary-soft:#FBEFDD; --on-primary:#FFFFFF;
+  --accent:#3F6212; --accent-soft:#EDF3E1; --on-accent:#FFFFFF; --chip:#F6EFE2;
+}
+
+/* ===== 方案 G · 燕麦拿铁（Catppuccin Latte，与夜间 C 同源） ===== */
+.tg{
+  --bg:#EFF1F5; --surface:#FFFFFF; --border:#CCD0DA; --text:#4C4F69; --sub:#6C6F85;
+  --primary:#E8620C; --primary-soft:#FCE9DC; --on-primary:#FFFFFF;
+  --accent:#1E66F5; --accent-soft:#E4EDFE; --on-accent:#FFFFFF; --chip:#E6E9EF;
+}
+/* ===== 方案 H · 旧纸蓝（Solarized Light，Ethan Schoonover） ===== */
+.th{
+  --bg:#FDF6E3; --surface:#FFFDF6; --border:#E5DFC8; --text:#586E75; --sub:#7A8B8F;
+  --primary:#268BD2; --primary-soft:#E3F0F9; --on-primary:#FFFFFF;
+  --accent:#CB4B16; --accent-soft:#FAE7DF; --on-accent:#FFFFFF; --chip:#EEE8D5;
+}
+/* ===== 方案 I · 竹月宣纸（中国传统色：竹青 / 月白 / 胭脂） ===== */
+.ti{
+  --bg:#F7F4EC; --surface:#FFFDF8; --border:#E4DCCB; --text:#2C2A24; --sub:#7A7266;
+  --primary:#4F6B3F; --primary-soft:#E9EFE2; --on-primary:#FFFFFF;
+  --accent:#9D2933; --accent-soft:#F6E4E6; --on-accent:#FFFFFF; --chip:#EFEAE0;
+}
+
+/* ===== 手机内部（全部走变量） ===== */
+.screen{background:var(--bg);color:var(--text)}
+.sbar{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:11.5px;font-weight:600;flex-shrink:0}
+.sbar .dots{display:flex;gap:4px;align-items:center;opacity:.75}
+.sbar .dots i{width:4px;height:4px;border-radius:50%;background:currentColor;display:block}
+.body{flex:1;padding:0 14px;overflow:hidden}
+.date{font-size:10.5px;color:var(--sub);letter-spacing:.4px}
+.greet{font-family:"Songti SC","SimSun",serif;font-size:20px;margin-top:3px;letter-spacing:.5px}
+.greet em{font-style:normal;color:var(--primary)}
+.banner{margin-top:10px;border-radius:14px;padding:12px 13px;background:var(--accent);color:var(--on-accent)}
+.banner b{font-size:12.5px;display:flex;align-items:center;gap:5px}
+.banner p{font-size:10px;opacity:.8;margin-top:4px;line-height:1.5}
+.banner span{display:inline-block;margin-top:8px;font-size:10px;padding:3px 9px;border-radius:999px;border:1px solid currentColor;opacity:.85}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:12px 2px 7px}
+.sec b{font-size:12.5px}
+.sec span{font-size:10px;color:var(--sub)}
+.taste{display:flex;align-items:center;gap:5px;margin-top:9px;flex-wrap:wrap}
+.taste span{font-size:9.5px;color:var(--sub)}
+.taste i{font-style:normal;font-size:9.5px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--sub)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.mhead{display:flex;align-items:center;justify-content:space-between;padding:9px 11px 0}
+.mhead b{font-size:12px;display:flex;align-items:center;gap:4px}
+.mhead .k{font-size:9.5px;color:var(--sub)}
+.mhead .k em{font-style:normal;display:inline-flex;width:14px;height:14px;border-radius:5px;background:var(--primary-soft);color:var(--primary);align-items:center;justify-content:center;margin-left:4px;font-weight:700}
+.row{display:flex;align-items:center;gap:9px;padding:9px 11px}
+.row+.row{border-top:1px dashed var(--border)}
+.art{width:46px;height:46px;border-radius:11px;overflow:hidden;flex-shrink:0}
+.art svg{width:100%;height:100%;display:block}
+.info{flex:1;min-width:0}
+.info .n{font-size:12px;font-weight:600}
+.info .m{display:flex;gap:7px;align-items:center;margin-top:3px;font-size:9.5px;color:var(--sub);flex-wrap:wrap}
+.pill{font-size:9px;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--sub)}
+.swap{font-size:9.5px;color:var(--accent);background:var(--accent-soft);padding:5px 7px;border-radius:8px;white-space:nowrap}
+.stats{margin-top:10px;padding:10px 11px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.stats .t{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700}
+.stats .t span{font-size:9px;font-weight:400;color:var(--sub)}
+.pills{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
+.pills span{font-size:9.5px;padding:3px 7px;border-radius:999px;background:var(--chip);color:var(--sub)}
+.pills b{color:var(--text);margin-left:2px}
+.cta{margin-top:10px;width:100%;padding:9px;border:none;border-radius:10px;background:var(--primary);color:var(--on-primary);font-size:11px;font-weight:600;font-family:inherit}
+.tab{display:flex;border-top:1px solid var(--border);background:var(--surface);padding:7px 4px 10px;flex-shrink:0}
+.tab div{flex:1;text-align:center;font-size:9px;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:3px}
+.tab div.on{color:var(--primary);font-weight:600}
+.tab i{display:block;width:15px;height:15px;border-radius:5px;background:currentColor;opacity:.85}
+.note{max-width:1400px;margin:22px auto 0;font-size:12px;color:#666;line-height:1.9}
+.sub-h{max-width:1400px;margin:30px auto 12px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.sub-h span{font-size:11.5px;font-weight:400;color:#777}
+@media (max-width:1240px){.grid{grid-template-columns:repeat(2,1fr);max-width:760px}.head,.note,.sub-h{max-width:760px}}
+@media (max-width:760px){.grid{grid-template-columns:1fr;max-width:360px}.head,.note,.sub-h{max-width:360px}}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>每日菜单 · 配色方案对比（六套日间 + 一套夜间）</h1>
+  <p>D / E / F / G / H / I 为日间候选，C 为保留的夜间模式。同一份「今日菜单」内容，只有配色不同，每套都标注了取色来源。</p>
+</div>
+<div class="sub-h">日间方案（6 选 1）<span>色值均来自右侧标注的设计体系，仅按对比度做必要微调</span></div>
+<div class="grid" id="grid-day"></div>
+
+<div class="sub-h">夜间模式（已选定）<span>与 G 同属 Catppuccin，可直接组成日/夜双主题</span></div>
+<div class="grid" id="grid-night"></div>
+
+<div class="sub-h">早期方案（存档）<span>A 已选定为日间主题，B 未采用，保留备查</span></div>
+<div class="grid" id="grid-early"></div>
+
+<p class="note">
+  对比要点：看①菜品插画在底色上是否"有食欲"，②主按钮/AI 横幅是否抢眼但不刺眼，③文字对比度，④整体像"家常"还是像"后台"。<br>
+  说明：AI UI 项目（shadcn/ui AI Elements、assistant-ui、Lobe UI）本身多用中性灰 + 单点强调，因此色板取自其底层设计系统；G 与 C 同源，是唯一能做到日/夜无缝切换的组合。
+</p>
+
+<script>
+'use strict';
+/* 菜品插画（与原型同一套 SVG，保证对比公平） */
+const ART_TOMATO = '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="#FDEBD9"/><circle cx="50" cy="54" r="33" fill="#FFF"/><circle cx="50" cy="54" r="26" fill="#FBF7F0"/><ellipse cx="42" cy="50" rx="12" ry="9" fill="#F6C453"/><ellipse cx="58" cy="60" rx="12" ry="9" fill="#F6C453"/><circle cx="58" cy="45" r="8" fill="#E2572A"/><circle cx="40" cy="62" r="7" fill="#E2572A"/><circle cx="50" cy="53" r="5" fill="#F6C453"/></svg>';
+const ART_FISH = '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="#E3EEE9"/><circle cx="50" cy="54" r="33" fill="#FFF"/><circle cx="50" cy="54" r="26" fill="#FBF7F0"/><ellipse cx="50" cy="54" rx="20" ry="10" fill="#9FB8AD"/><path d="M70 54l9-7v14Z" fill="#9FB8AD"/><ellipse cx="46" cy="52" rx="13" ry="6" fill="#C4D6CC"/><circle cx="38" cy="52" r="1.6" fill="#2B2620"/></svg>';
+const ART_SOUP = '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="#FDF0DC"/><path d="M22 48h56a28 28 0 0 1-56 0Z" fill="#FFFFFF" stroke="#E9DFD2" stroke-width="1.5"/><ellipse cx="50" cy="48" rx="28" ry="7" fill="#F6C453"/><circle cx="60" cy="46" r="3" fill="#E2572A"/><path d="M40 30c0-4 4-4 4-8M52 30c0-4 4-4 4-8" stroke="#D8CCBC" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+
+const DAY = [
+  { cls:'td', name:'D · 森野绿', src:'来源：Radix Colors（Green + Sand）',
+    sw:[['#2E6B52','主色'],['#B7791F','AI'],['#FBFBF8','背景'],['#1B211E','文字']] },
+  { cls:'te', name:'E · 雾霭蓝', src:'来源：IBM Carbon / Tailwind Slate',
+    sw:[['#2563EB','主色'],['#0F766E','AI'],['#F8FAFC','背景'],['#0F172A','文字']] },
+  { cls:'tf', name:'F · 麦芽琥珀', src:'来源：Radix Colors（Amber + Cream）',
+    sw:[['#B45309','主色'],['#3F6212','AI'],['#FFFCF5','背景'],['#231D14','文字']] },
+  { cls:'tg', name:'G · 燕麦拿铁', src:'来源：Catppuccin Latte（与夜间 C 同源）',
+    sw:[['#E8620C','主色'],['#1E66F5','AI'],['#EFF1F5','背景'],['#4C4F69','文字']] },
+  { cls:'th', name:'H · 旧纸蓝', src:'来源：Solarized Light（Ethan Schoonover）',
+    sw:[['#268BD2','主色'],['#CB4B16','AI'],['#FDF6E3','背景'],['#586E75','文字']] },
+  { cls:'ti', name:'I · 竹月宣纸', src:'来源：中国传统色（竹青 / 月白 / 胭脂）',
+    sw:[['#4F6B3F','主色'],['#9D2933','AI'],['#F7F4EC','背景'],['#2C2A24','文字']] },
+];
+const NIGHT = [
+  { cls:'tc', name:'C · 深焙夜', src:'来源：Catppuccin Mocha', night:true,
+    sw:[['#FAB387','主色'],['#94E2D5','AI'],['#1E1E2E','背景'],['#CDD6F4','文字']] },
+];
+const EARLY = [
+  { cls:'ta', name:'A · 暖陶土', src:'来源：Anthropic Claude / Mistral 暖色体系',
+    sw:[['#C1502E','主色'],['#2F5D50','AI'],['#FFFBF3','背景'],['#1F1F1F','文字']] },
+  { cls:'tb', name:'B · 极简黑白', src:'来源：Vercel Geist + shadcn/ui',
+    sw:[['#171717','主色'],['#0070F3','强调'],['#FFFFFF','背景'],['#6B6B6B','次级']] },
+];
+
+function phoneHTML() {
+  return `
+  <div class="phone"><div class="screen">
+    <div class="sbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="body">
+      <div class="date">11月21日 · 周五 · 今日菜单</div>
+      <div class="greet">今天，<em>吃点好的</em></div>
+
+      <div class="banner"><b>✦ AI 菜单助手</b><p>按家人口味排一周，自动避开忌口</p><span>试试智能排菜单 ›</span></div>
+      <div class="taste"><span>家人口味</span><i>不吃香菜</i><i>少油少盐</i><i>不吃辣</i></div>
+
+      <div class="sec"><b>今日三餐</b><span>查看本周 ›</span></div>
+      <div class="card">
+        <div class="mhead"><b>晚餐</b><span class="k">约 450 kcal<em>+</em></span></div>
+        <div class="row"><div class="art">${ART_FISH}</div><div class="info"><div class="n">清蒸鲈鱼</div>
+          <div class="m"><span>25 分钟</span><span>中等</span><span class="pill">荤菜</span><span class="pill">210 kcal</span></div></div>
+          <div class="swap">换一道</div></div>
+        <div class="row"><div class="art">${ART_TOMATO}</div><div class="info"><div class="n">番茄炒蛋</div>
+          <div class="m"><span>15 分钟</span><span>简单</span><span class="pill">素菜</span><span class="pill">180 kcal</span></div></div>
+          <div class="swap">换一道</div></div>
+        <div class="row"><div class="art">${ART_SOUP}</div><div class="info"><div class="n">紫菜蛋花汤</div>
+          <div class="m"><span>10 分钟</span><span>简单</span><span class="pill">汤羹</span><span class="pill">60 kcal</span></div></div>
+          <div class="swap">换一道</div></div>
+      </div>
+
+      <div class="stats"><div class="t">本周搭配<span>估算 · 仅供参考</span></div>
+        <div class="pills"><span>荤菜<b>12</b></span><span>素菜<b>9</b></span><span>汤羹<b>6</b></span><span>主食<b>7</b></span><span>吃鱼<b>2</b></span></div>
+      </div>
+      <button class="cta">按本周菜单生成购物清单</button>
+    </div>
+    <div class="tab">
+      <div class="on"><i></i>今日</div><div><i></i>周计划</div><div><i></i>菜谱</div><div><i></i>清单</div><div><i></i>我的</div>
+    </div>
+  </div></div>`;
+}
+
+document.getElementById('grid-day').innerHTML = DAY.map(t => `
+  <section class="col">
+    <div class="col-head"><b>${t.name}</b><span>${t.src}</span></div>
+    <div class="swatches">${t.sw.map(s => '<div class="sw"><i style="background:' + s[0] + '"></i>' + s[1] + '</div>').join('')}</div>
+    <div class="${t.cls}">${phoneHTML()}</div>
+  </section>`).join('');
+
+document.getElementById('grid-night').innerHTML = NIGHT.map(t => `
+  <section class="col">
+    <div class="col-head"><b>${t.name}${t.night ? '<span class="night">夜间模式</span>' : ''}</b><span>${t.src}</span></div>
+    <div class="swatches">${t.sw.map(s => '<div class="sw"><i style="background:' + s[0] + '"></i>' + s[1] + '</div>').join('')}</div>
+    <div class="${t.cls}">${phoneHTML()}</div>
+  </section>`).join('');
+
+document.getElementById('grid-early').innerHTML = EARLY.map(t => `
+  <section class="col">
+    <div class="col-head"><b>${t.name}</b><span>${t.src}</span></div>
+    <div class="swatches">${t.sw.map(s => '<div class="sw"><i style="background:' + s[0] + '"></i>' + s[1] + '</div>').join('')}</div>
+    <div class="${t.cls}">${phoneHTML()}</div>
+  </section>`).join('');
+</script>
+</body>
+</html>
