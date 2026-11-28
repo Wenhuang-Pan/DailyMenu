@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/services/update_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
+import '../update/update_dialog.dart';
 
 /// 我的：家庭人数、忌口、外观、数据导出。
 class SettingsPage extends StatelessWidget {
@@ -164,6 +166,22 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 Divider(height: 1, thickness: 1, color: p.border),
+                InkWell(
+                  onTap: () => _checkUpdate(context, state),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.system_update_alt, size: 18, color: p.sub),
+                        const SizedBox(width: 10),
+                        Text('检查更新', style: TextStyle(fontSize: 13, color: p.text)),
+                        const Spacer(),
+                        Icon(Icons.chevron_right, size: 18, color: p.sub),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, color: p.border),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(
@@ -172,7 +190,16 @@ class SettingsPage extends StatelessWidget {
                       const SizedBox(width: 10),
                       Text('版本', style: TextStyle(fontSize: 13, color: p.text)),
                       const Spacer(),
-                      Text('v1.0.0 · 迭代 1', style: TextStyle(fontSize: 12, color: p.sub)),
+                      FutureBuilder<String>(
+                        future: UpdateService.currentVersion(),
+                        builder: (BuildContext context, AsyncSnapshot<String> snapshot) {
+                          final String version = snapshot.data ?? '';
+                          return Text(
+                            version.isEmpty ? '—' : 'v$version',
+                            style: TextStyle(fontSize: 12, color: p.sub),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -297,6 +324,27 @@ class SettingsPage extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('导入失败：${error.message}')),
       );
+    }
+  }
+
+  /// 手动检查更新。
+  ///
+  /// WHY: 手动点击代表用户明确想看结果，因此不传 skippedVersion，
+  /// 即使之前忽略过该版本也重新提示。
+  Future<void> _checkUpdate(BuildContext context, AppState state) async {
+    final UpdateInfo? info = await UpdateService.check();
+    if (!context.mounted) {
+      return;
+    }
+    if (info == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已是最新版本，或暂时无法连接网络')),
+      );
+      return;
+    }
+    final bool skip = await showUpdateDialog(context, info);
+    if (skip) {
+      await state.skipVersion(info.version);
     }
   }
 

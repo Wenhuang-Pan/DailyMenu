@@ -30,11 +30,15 @@ class AppState extends ChangeNotifier {
   final Map<String, DateTime> _cookedAt = <String, DateTime>{};
   bool _ready = false;
   bool _onboarded = false;
+  String? _skippedVersion;
 
   bool get ready => _ready;
 
   /// 是否已完成首次引导（人数 / 忌口）。
   bool get onboarded => _onboarded;
+
+  /// 用户主动忽略的版本号，启动静默检查时跳过该版本。
+  String? get skippedVersion => _skippedVersion;
 
   List<Dish> get dishes => List<Dish>.unmodifiable(_dishes);
 
@@ -51,6 +55,7 @@ class AppState extends ChangeNotifier {
     _servings = (settings['servings'] as num?)?.toInt() ?? 3;
     _dislikes = (settings['dislikes'] as List<dynamic>? ?? <dynamic>['香菜']).cast<String>();
     _onboarded = settings['onboarded'] == true;
+    _skippedVersion = settings['skippedVersion'] as String?;
     _themeMode = ThemeMode.values.firstWhere(
       (ThemeMode m) => m.name == settings['themeMode'],
       orElse: () => ThemeMode.system,
@@ -492,6 +497,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 记录被忽略的版本号，之后静默检查不再提示该版本。
+  Future<void> skipVersion(String version) async {
+    final String text = version.trim();
+    if (text.isEmpty) {
+      return;
+    }
+    _skippedVersion = text;
+    await _persistSettings();
+    notifyListeners();
+  }
+
   String exportData() => _repo.exportJson();
 
   /// 完成首次引导：保存人数与忌口，并重排本周避免命中新忌口。
@@ -530,6 +546,7 @@ class AppState extends ChangeNotifier {
       'servings': _servings,
       'dislikes': _dislikes,
       'onboarded': _onboarded,
+      'skippedVersion': _skippedVersion,
       'themeMode': _themeMode.name,
       'checked': _checked.toList(),
       'favorites': _favorites.toList(),

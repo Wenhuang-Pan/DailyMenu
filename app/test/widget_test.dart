@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:daily_menu/app.dart';
 import 'package:daily_menu/core/constants/dish_tags.dart';
+import 'package:daily_menu/core/services/update_service.dart';
 import 'package:daily_menu/core/theme/app_theme.dart';
 import 'package:daily_menu/core/utils/pinyin_search.dart';
 import 'package:daily_menu/core/utils/share_text.dart';
@@ -551,5 +552,82 @@ void main() {
 
     expect(state.themeMode, ThemeMode.dark);
     expect(tester.takeException(), isNull);
+  });
+
+  test('版本号按段比较，避免 1.10 被判成小于 1.9', () {
+    expect(compareVersions('1.10.0', '1.9.0'), greaterThan(0));
+    expect(compareVersions('v1.0.0', '1.0.0'), 0);
+    expect(compareVersions('1.0.0', '1.0.1'), lessThan(0));
+    expect(compareVersions('1.0', '1.0.0'), 0);
+  });
+
+  test('解析 Release：跳过草稿预发布，去 v 前缀并优先 APK 直链', () {
+    expect(
+      parseLatestRelease(<String, dynamic>{'tag_name': 'v1.2.0', 'prerelease': true}),
+      isNull,
+    );
+    expect(
+      parseLatestRelease(<String, dynamic>{'tag_name': 'v1.2.0', 'draft': true}),
+      isNull,
+    );
+    expect(parseLatestRelease(<String, dynamic>{'tag_name': ''}), isNull);
+
+    final UpdateInfo? info = parseLatestRelease(<String, dynamic>{
+      'tag_name': 'v1.2.0',
+      'body': '修复若干问题',
+      'assets': <dynamic>[
+        <String, dynamic>{
+          'name': 'daily-menu-v1.2.0-sha256.txt',
+          'browser_download_url': 'https://example.com/sha',
+        },
+        <String, dynamic>{
+          'name': 'daily-menu-v1.2.0-release.apk',
+          'browser_download_url': 'https://example.com/apk',
+        },
+      ],
+    });
+
+    expect(info, isNotNull);
+    expect(info!.version, '1.2.0');
+    expect(info.downloadUrl, 'https://example.com/apk');
+    expect(info.notes, '修复若干问题');
+  });
+
+  test('解析 Release：没有 APK 资源时回退到 Release 页面', () {
+    final UpdateInfo? info = parseLatestRelease(<String, dynamic>{
+      'tag_name': 'v1.1.0',
+      'assets': <dynamic>[],
+    });
+
+    expect(info, isNotNull);
+    expect(info!.downloadUrl, contains('/releases/latest'));
+  });
+
+  test('只有更高版本才提示，已忽略的版本不再提示', () {
+    expect(shouldPromptUpdate(latest: '1.1.0', current: '1.0.0'), isTrue);
+    expect(shouldPromptUpdate(latest: '1.0.0', current: '1.0.0'), isFalse);
+    expect(shouldPromptUpdate(latest: '0.9.0', current: '1.0.0'), isFalse);
+    expect(
+      shouldPromptUpdate(latest: '1.1.0', current: '1.0.0', skippedVersion: '1.1.0'),
+      isFalse,
+    );
+    expect(
+      shouldPromptUpdate(latest: '1.2.0', current: '1.0.0', skippedVersion: '1.1.0'),
+      isTrue,
+    );
+  });
+
+  test('忽略的版本会持久化，重启后仍然生效', () async {
+    final _FakeRepository repo = _FakeRepository();
+    final AppState state = AppState(repo);
+    await state.load();
+    await state.skipVersion('1.1.0');
+
+    expect(state.skippedVersion, '1.1.0');
+    expect(repo.settings['skippedVersion'], '1.1.0');
+
+    final AppState reloaded = AppState(repo);
+    await reloaded.load();
+    expect(reloaded.skippedVersion, '1.1.0');
   });
 }

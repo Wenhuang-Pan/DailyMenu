@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 检查更新需要访问 GitHub Releases；release 包不会自动带上该权限 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="每日菜单"
         android:name="${applicationName}"
@@ -40,6 +42,11 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Android 11+ 需显式声明才能用浏览器打开更新下载地址（url_launcher） -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>
