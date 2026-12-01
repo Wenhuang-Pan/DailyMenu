@@ -33,3 +33,30 @@
       return (amount: amount, unit: unit.trim());
   }
 }
+
+/// 菜谱食材用量的基准人数。
+///
+/// WHY: 购物清单按 `servings / 3` 放大，详情页换算必须用同一基准，
+/// 否则同一道菜在菜谱页与购物清单上会给出两个数量。
+const int kDishBaseServings = 3;
+
+/// 菜谱食材可选人数下限。
+const int kDishMinServings = 1;
+
+/// 菜谱食材可选人数上限。
+const int kDishMaxServings = 8;
+
+/// 按人数换算菜谱食材用量（纯函数，3 人份为基准）。
+///
+/// WHY: 菜谱录入的用量固定按 3 人份记，烹饪前要按实际吃饭人数折算；
+/// 与购物清单的 `servings / 3` 系数保持完全一致。
+///
+/// @param amount 原始用量，以 3 人份为基准
+/// @param servings 目标人数；小于 1 时按基准 3 人份返回，大于上限时收敛到上限
+/// @return 换算后的用量，未做四舍五入，展示时再由格式化函数保留一位小数
+double scaleDishAmount(double amount, int servings) {
+  final int target = servings < kDishMinServings
+      ? kDishBaseServings
+      : (servings > kDishMaxServings ? kDishMaxServings : servings);
+  return amount * target / kDishBaseServings;
+}

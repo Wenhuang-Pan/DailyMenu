@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/pinyin_search.dart';
+import '../../core/utils/unit_utils.dart';
 import '../../data/models/dish.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
@@ -231,8 +232,13 @@ class _RecipesPageState extends State<RecipesPage> {
       ),
       builder: (BuildContext context) {
         final AppPalette p = context.palette;
-        final bool blocked = context.read<AppState>().isBlocked(dish);
-        return SafeArea(
+        final AppState state = context.read<AppState>();
+        final bool blocked = state.isBlocked(dish);
+        // WHY: 份量只在本次弹层内生效，不写回全局设置，因此用局部变量承载；
+        // 由 StatefulBuilder 局部刷新，避免整页重建把弹层内容重置
+        int servings = state.servings.clamp(kDishMinServings, kDishMaxServings);
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setSheetState) => SafeArea(
           // WHY: 食材/步骤多的菜谱会超出屏幕，必须限制最大高度并允许滚动，
           // 否则 Column 溢出会把底部的「开始做」按钮挤掉
           child: ConstrainedBox(
@@ -246,6 +252,11 @@ class _RecipesPageState extends State<RecipesPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                _ServingsStepper(
+                  servings: servings,
+                  onChanged: (int value) => setSheetState(() => servings = value),
+                ),
+                const SizedBox(height: 14),
                 if (dish.imagePath != null) ...<Widget>[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
@@ -346,8 +357,26 @@ class _RecipesPageState extends State<RecipesPage> {
                                   style: TextStyle(fontSize: 13, color: p.text)),
                               const Spacer(),
                               Text(
-                                '${formatIngredientAmount(dish.ingredients[i].amount)}${dish.ingredients[i].unit}',
+                                '${formatIngredientAmount(scaleDishAmount(dish.ingredients[i].amount, servings))}${dish.ingredients[i].unit}',
                                 style: TextStyle(fontSize: 12, color: p.sub),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (dish.ingredients.isNotEmpty) ...<Widget>[
+                        Divider(height: 1, thickness: 1, color: p.border),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(Icons.info_outline, size: 12, color: p.sub),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  '按 $servings 人份换算，基准 $kDishBaseServings 人份',
+                                  style: TextStyle(fontSize: 11, color: p.sub),
+                                ),
                               ),
                             ],
                           ),
@@ -458,7 +487,7 @@ class _RecipesPageState extends State<RecipesPage> {
               ),
             ),
           ),
-        );
+        ));
       },
     );
   }
@@ -544,6 +573,107 @@ enum _SortMode {
 /// 数量格式化：整数不带小数点。
 String formatIngredientAmount(double value) {
   return value == value.roundToDouble() ? value.round().toString() : value.toStringAsFixed(1);
+}
+
+/// 详情弹层顶部的份量步进器。
+///
+/// WHY: 份量只影响本次查看的用量展示，不写回家庭设置，所以由弹层自身持有状态。
+class _ServingsStepper extends StatelessWidget {
+  const _ServingsStepper({required this.servings, required this.onChanged});
+
+  /// 当前份量（1-8 人份）
+  final int servings;
+
+  /// 份量变化回调，入参为夹紧到 1-8 后的新份量
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        children: <Widget>[
+          Text('份量', style: TextStyle(fontSize: 12.5, color: p.sub)),
+          const Spacer(),
+          _StepButton(
+            icon: Icons.remove,
+            tooltip: '减少一份',
+            enabled: servings > kDishMinServings,
+            onTap: () =>
+                onChanged((servings - 1).clamp(kDishMinServings, kDishMaxServings)),
+          ),
+          SizedBox(
+            width: 64,
+            child: Text(
+              '$servings 人份',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
+            ),
+          ),
+          _StepButton(
+            icon: Icons.add,
+            tooltip: '增加一份',
+            enabled: servings < kDishMaxServings,
+            onTap: () =>
+                onChanged((servings + 1).clamp(kDishMinServings, kDishMaxServings)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 步进器圆形按钮，禁用时不响应点击。
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    required this.icon,
+    required this.tooltip,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  /// 按钮图标
+  final IconData icon;
+
+  /// 长按提示文案
+  final String tooltip;
+
+  /// 是否可用
+  final bool enabled;
+
+  /// 点击回调
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: enabled ? p.chip : p.chip.withValues(alpha: 0.4),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: enabled ? onTap : null,
+          child: SizedBox(
+            width: 30,
+            height: 30,
+            child: Icon(
+              icon,
+              size: 16,
+              color: enabled ? p.text : p.sub.withValues(alpha: 0.5),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _FilterChip extends StatelessWidget {

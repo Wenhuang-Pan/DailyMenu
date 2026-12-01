@@ -27,6 +27,7 @@ class AppState extends ChangeNotifier {
   List<String> _dislikes = <String>['香菜'];
   ThemeMode _themeMode = ThemeMode.system;
   final Set<String> _checked = <String>{};
+  final List<ManualShoppingItem> _manualShopping = <ManualShoppingItem>[];
   final Set<String> _favorites = <String>{};
   final Map<String, DateTime> _cookedAt = <String, DateTime>{};
   bool _ready = false;
@@ -35,6 +36,12 @@ class AppState extends ChangeNotifier {
   String _downloadProxyId = defaultDownloadProxyId;
 
   bool get ready => _ready;
+
+  /// 本地数据仓库。
+  ///
+  /// WHY: 含图片的 zip 备份需要读写原始 JSON 与图片目录，状态层不方便中转，
+  /// 因此把仓库暴露给备份流程，避免 UI 直接碰 Hive。
+  MenuRepository get repository => _repo;
 
   /// 是否已完成首次引导（人数 / 忌口）。
   bool get onboarded => _onboarded;
@@ -72,6 +79,13 @@ class AppState extends ChangeNotifier {
     _favorites
       ..clear()
       ..addAll((settings['favorites'] as List<dynamic>? ?? const <dynamic>[]).cast<String>());
+    _manualShopping
+      ..clear()
+      ..addAll(
+        (settings['manualShopping'] as List<dynamic>? ?? const <dynamic>[])
+            .map(ManualShoppingItem.fromJson)
+            .whereType<ManualShoppingItem>(),
+      );
     _cookedAt.clear();
     final Map<String, dynamic> cooked =
         settings['cookedAt'] as Map<String, dynamic>? ?? const <String, dynamic>{};
@@ -408,10 +422,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 购物清单：先做单位归一，再按食材名聚合，数量随家庭人数换算。
+  /// 手动添加的购物项，按添加顺序返回。
+  List<ManualShoppingItem> get manualShopping =>
+      List<ManualShoppingItem>.unmodifiable(_manualShopping);
+
+  /// 手动添加的物品名集合，供 UI 判断哪些清单行可以删除。
+  Set<String> get manualShoppingNames =>
+      _manualShopping.map((ManualShoppingItem e) => e.name).toSet();
+
+  /// 购物清单：先做单位归一，再按食材名聚合，菜谱食材随家庭人数换算。
   ///
   /// WHY: 同一种食材可能用不同单位记录（番茄 2 个 / 番茄 300g），
   /// 按名合并后同量纲累加、不同量纲并列（"2个 + 300g"），既避免重复行也不臆造换算。
+  /// 手动项（纸巾、水果等）同样并入，但换算系数固定 1.0，不随家庭人数变化。
   List<ShoppingItem> get shoppingItems {
     final double factor = _servings / 3;
     final Map<String, List<ShoppingQuantity>> grouped = <String, List<ShoppingQuantity>>{};
@@ -448,6 +471,11 @@ class AppState extends ChangeNotifier {
       }
     }
 
+    // WHY: 手动项的份量由用户自己决定，系数固定 1.0，不参与 servings / 3 换算
+    for (final ManualShoppingItem item in _manualShopping) {
+      addPart(item.name, item.amount, item.unit);
+    }
+
     final List<ShoppingItem> items = grouped.entries
         .map(
           (MapEntry<String, List<ShoppingQuantity>> entry) => ShoppingItem(
@@ -462,6 +490,63 @@ class AppState extends ChangeNotifier {
   }
 
   int get checkedCount => shoppingItems.where((ShoppingItem e) => e.checked).length;
+
+  /// 手动往购物清单加一件物品。
+  ///
+  /// 数量与单位先走 [normalizeQuantity] 归一；同名且同单位视为同一件物品，
+  /// 直接把数量叠加（不新增行），同名但单位不同则追加一条同名记录，
+  /// 由购物清单并列展示（如「2包 + 1提」）。
+  /// 名称 trim 后为空或数量非正时直接忽略，不写入存档。
+  ///
+  /// @param name 物品名，如「纸巾」，首尾空格会被去掉
+  /// @param amount 数量，必须为正数
+  /// @param unit 单位，如「包」「份」
+  /// @return 持久化完成的 Future
+  Future<void> addManualShopping(String name, double amount, String unit) async {
+    final String text = name.trim();
+    if (text.isEmpty || amount.isNaN || amount <= 0) {
+      return;
+    }
+    final ({double amount, String unit}) normalized = normalizeQuantity(amount, unit);
+    if (normalized.amount <= 0) {
+      return;
+    }
+    final int index = _manualShopping.indexWhere(
+      (ManualShoppingItem e) => e.name == text && e.unit == normalized.unit,
+    );
+    if (index >= 0) {
+      final ManualShoppingItem old = _manualShopping[index];
+      _manualShopping[index] = ManualShoppingItem(
+        name: text,
+        amount: old.amount + normalized.amount,
+        unit: normalized.unit,
+      );
+    } else {
+      _manualShopping.add(
+        ManualShoppingItem(name: text, amount: normalized.amount, unit: normalized.unit),
+      );
+    }
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  /// 从购物清单删除手动添加的物品，同名记录一并删除。
+  ///
+  /// @param name 要删除的物品名，首尾空格会被去掉
+  /// @return 持久化完成的 Future；名称不存在时不做任何事
+  Future<void> removeManualShopping(String name) async {
+    final String text = name.trim();
+    if (text.isEmpty) {
+      return;
+    }
+    final int before = _manualShopping.length;
+    _manualShopping.removeWhere((ManualShoppingItem e) => e.name == text);
+    if (_manualShopping.length == before) {
+      return;
+    }
+    await _persistSettings();
+    notifyListeners();
+  }
 
   void toggleShopping(String key) {
     if (!_checked.remove(key)) {
@@ -549,6 +634,15 @@ class AppState extends ChangeNotifier {
   /// 失败时抛出 [FormatException]，由调用方提示用户，本机数据保持不变。
   Future<void> importData(String raw) async {
     await _repo.importJson(raw);
+    await _afterImport();
+  }
+
+  /// 备份文件（如含图片的 zip）已直接写入仓库后，刷新内存状态。
+  ///
+  /// WHY: zip 导入交由备份服务落库，界面同样需要立刻看到新数据。
+  Future<void> reloadAfterImport() => _afterImport();
+
+  Future<void> _afterImport() async {
     await load();
     // WHY: 导入后不应再弹首次引导，否则用户会误以为数据没恢复
     if (!_onboarded) {
@@ -566,6 +660,9 @@ class AppState extends ChangeNotifier {
       'downloadProxyId': _downloadProxyId,
       'themeMode': _themeMode.name,
       'checked': _checked.toList(),
+      'manualShopping': _manualShopping
+          .map((ManualShoppingItem e) => e.toJson())
+          .toList(growable: false),
       'favorites': _favorites.toList(),
       'cookedAt': _cookedAt.map(
         (String id, DateTime time) => MapEntry<String, String>(id, time.toIso8601String()),

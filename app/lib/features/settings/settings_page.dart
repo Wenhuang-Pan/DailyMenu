@@ -1,10 +1,16 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/services/update_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/backup/backup_codec.dart';
+import '../../data/backup/menu_archive.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import '../update/update_dialog.dart';
@@ -135,6 +141,22 @@ class SettingsPage extends StatelessWidget {
                 ),
                 Divider(height: 1, thickness: 1, color: p.border),
                 InkWell(
+                  onTap: () => _exportBackup(context, state),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.archive_outlined, size: 18, color: p.sub),
+                        const SizedBox(width: 10),
+                        Text('导出备份（含图片 zip）', style: TextStyle(fontSize: 13, color: p.text)),
+                        const Spacer(),
+                        Icon(Icons.chevron_right, size: 18, color: p.sub),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, color: p.border),
+                InkWell(
                   onTap: () => _copyExport(context, state),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
@@ -143,6 +165,22 @@ class SettingsPage extends StatelessWidget {
                         Icon(Icons.ios_share, size: 18, color: p.sub),
                         const SizedBox(width: 10),
                         Text('导出数据（JSON）', style: TextStyle(fontSize: 13, color: p.text)),
+                        const Spacer(),
+                        Icon(Icons.chevron_right, size: 18, color: p.sub),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, color: p.border),
+                InkWell(
+                  onTap: () => _importFromFile(context, state),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.unarchive_outlined, size: 18, color: p.sub),
+                        const SizedBox(width: 10),
+                        Text('从备份文件导入', style: TextStyle(fontSize: 13, color: p.text)),
                         const Spacer(),
                         Icon(Icons.chevron_right, size: 18, color: p.sub),
                       ],
@@ -324,6 +362,116 @@ class SettingsPage extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('导入失败：${error.message}')),
       );
+    }
+  }
+
+  /// 展示提示，先收起上一条，避免连续操作时提示堆叠不消失。
+  void _snack(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// 导出含图片的 zip 备份，并交给系统分享面板。
+  ///
+  /// WHY: 菜谱图片存在应用私有目录，用户无法直接取出，
+  /// 只能打包成单个 zip 通过微信 / 网盘 / 文件管理器带走。
+  Future<void> _exportBackup(BuildContext context, AppState state) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    _snack(messenger, '正在打包备份…');
+    try {
+      const MenuArchive archive = MenuArchive();
+      final String path = await archive.exportZip(state.repository);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[XFile(path, mimeType: 'application/zip')],
+          subject: '每日菜单备份',
+          text: '每日菜单备份（含菜谱图片）',
+        ),
+      );
+      _snack(messenger, '备份已生成，可保存到网盘或发给家人');
+    } catch (error) {
+      debugPrint('导出备份失败: $error');
+      _snack(messenger, '导出备份失败：$error');
+    }
+  }
+
+  /// 从备份文件（zip 或 json）导入数据。
+  ///
+  /// WHY: 换机迁移时用户手里只有一个备份文件，用系统文件选择器最直观；
+  /// 导入会覆盖现有数据，必须先二次确认。
+  Future<void> _importFromFile(BuildContext context, AppState state) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+
+    final List<PlatformFile> picked;
+    try {
+      picked = await FilePicker.pickFiles(
+        dialogTitle: '选择备份文件',
+        type: FileType.custom,
+        allowedExtensions: <String>['zip', 'json'],
+      );
+    } catch (error) {
+      debugPrint('选择备份文件失败: $error');
+      _snack(messenger, '无法打开文件选择器：$error');
+      return;
+    }
+    if (picked.isEmpty) {
+      return;
+    }
+    final PlatformFile file = picked.first;
+    final String? path = file.path;
+    if (path == null) {
+      _snack(messenger, '无法读取所选文件，请先下载到本机后重试');
+      return;
+    }
+    if (!context.mounted) {
+      return;
+    }
+
+    final bool isZip = path.toLowerCase().endsWith('.zip');
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('从备份文件导入', style: TextStyle(fontSize: 16)),
+        content: Text(
+          isZip
+              ? '将用备份包里的菜谱、图片、菜单与设置覆盖当前全部数据，确定继续？'
+              : '将用备份文件里的数据覆盖当前全部菜谱、菜单与设置（图片不随 JSON 迁移），确定继续？',
+          style: const TextStyle(fontSize: 13, height: 1.5),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+
+    _snack(messenger, '正在导入…');
+    try {
+      if (isZip) {
+        const MenuArchive archive = MenuArchive();
+        final MenuBackup backup = await archive.importZip(path, state.repository);
+        await state.reloadAfterImport();
+        _snack(messenger, '已导入 ${backup.dishes.length} 道菜谱（含图片）');
+      } else {
+        final String raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+        await state.importData(raw);
+        _snack(messenger, '导入成功，数据已恢复');
+      }
+    } on FormatException catch (error) {
+      _snack(messenger, '导入失败：${error.message}');
+    } catch (error) {
+      debugPrint('从备份文件导入失败: $error');
+      _snack(messenger, '导入失败：文件已损坏或无法读取');
     }
   }
 
