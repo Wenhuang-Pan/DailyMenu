@@ -112,6 +112,20 @@ class _CookingPageState extends State<CookingPage> {
                       '第 ${_index + 1} / ${_steps.length} 步',
                       style: TextStyle(fontSize: 12, color: p.sub),
                     ),
+                    if (_steps[_index].imagePath != null) ...<Widget>[
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 180,
+                          child: LocalDishPhoto(
+                            path: _steps[_index].imagePath,
+                            fallback: const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ],
                     Expanded(
                       child: Center(
                         child: SingleChildScrollView(

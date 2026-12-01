@@ -47,6 +47,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>用于给菜谱和步骤拍摄配图，照片仅保存在本机</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于从相册选择菜谱配图，照片仅保存在本机</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

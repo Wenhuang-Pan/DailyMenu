@@ -43,14 +43,18 @@ class Ingredient {
 /// 因此 minutes 可空，做饭模式据此自动带出计时器预设。
 @immutable
 class DishStep {
-  const DishStep(this.text, {this.minutes});
+  const DishStep(this.text, {this.minutes, this.imagePath});
 
   final String text;
   final int? minutes;
 
+  /// 该步骤配图的本地文件路径（应用私有目录），为空表示没配图。
+  final String? imagePath;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'text': text,
         if (minutes != null) 'minutes': minutes,
+        if (imagePath != null && imagePath!.isNotEmpty) 'imagePath': imagePath,
       };
 
   /// 兼容旧版本：步骤曾以纯字符串数组存储。
@@ -59,9 +63,12 @@ class DishStep {
       return DishStep(json);
     }
     final Map<String, dynamic> map = json as Map<String, dynamic>;
+    // WHY: 图片文件可能被系统清理或换机导入后不存在，空串统一视为无图
+    final String? image = (map['imagePath'] as String?)?.trim();
     return DishStep(
       (map['text'] as String? ?? '').trim(),
       minutes: (map['minutes'] as num?)?.toInt(),
+      imagePath: (image == null || image.isEmpty) ? null : image,
     );
   }
 }
@@ -80,6 +87,7 @@ class Dish {
     required this.tags,
     required this.ingredients,
     this.steps = const <DishStep>[],
+    this.imagePath,
   });
 
   final String id;
@@ -104,6 +112,9 @@ class Dish {
   /// WHY: 默认空列表，保证旧版本存档（无 steps 字段）读出后依然可用。
   final List<DishStep> steps;
 
+  /// 封面图本地路径（应用私有目录），为空时界面回退到分类色块图标。
+  final String? imagePath;
+
   bool get isBreakfast => tags.contains('早餐');
 
   factory Dish.fromJson(Map<String, dynamic> json) {
@@ -122,6 +133,7 @@ class Dish {
       steps: (json['steps'] as List<dynamic>? ?? const <dynamic>[])
           .map(DishStep.fromJson)
           .toList(),
+      imagePath: _normalizePath(json['imagePath']),
     );
   }
 
@@ -136,5 +148,12 @@ class Dish {
         'tags': tags,
         'ingredients': ingredients.map((Ingredient e) => e.toJson()).toList(),
         'steps': steps.map((DishStep e) => e.toJson()).toList(),
+        if (imagePath != null && imagePath!.isNotEmpty) 'imagePath': imagePath,
       };
+
+  /// 空串 / 全空白统一当作无图，避免各处重复判空。
+  static String? _normalizePath(Object? raw) {
+    final String? value = (raw as String?)?.trim();
+    return (value == null || value.isEmpty) ? null : value;
+  }
 }

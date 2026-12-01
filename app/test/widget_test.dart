@@ -173,13 +173,21 @@ void main() {
       spicy: false,
       tags: <String>[],
       ingredients: <Ingredient>[Ingredient(name: '白菜', amount: 1, unit: '颗')],
-      steps: <DishStep>[DishStep('洗菜'), DishStep('下锅', minutes: 8)],
+      imagePath: '/data/user/0/app/files/dish_images/cover.jpg',
+      steps: <DishStep>[
+        DishStep('洗菜', imagePath: '/data/user/0/app/files/dish_images/s1.jpg'),
+        DishStep('下锅', minutes: 8),
+      ],
     );
     final Dish restored = Dish.fromJson(dish.toJson());
     expect(restored.steps.length, 2);
     expect(restored.steps[0].text, '洗菜');
     expect(restored.steps[0].minutes, isNull);
     expect(restored.steps[1].minutes, 8);
+    // WHY: 封面与步骤图路径必须原样往返，否则重进编辑页会丢图
+    expect(restored.imagePath, dish.imagePath);
+    expect(restored.steps[0].imagePath, dish.steps[0].imagePath);
+    expect(restored.steps[1].imagePath, isNull);
 
     // WHY: 旧版本步骤是纯字符串数组，必须能继续读出
     final Dish legacySteps = Dish.fromJson(<String, dynamic>{
@@ -603,15 +611,30 @@ void main() {
     expect(info!.downloadUrl, contains('/releases/latest'));
   });
 
-  test('GitHub 直链可生成加速镜像地址，非 GitHub 链接不加速', () {
-    const String apk =
-        'https://github.com/o/r/releases/download/v1.0.0/x.apk';
-    final String? mirror = acceleratedDownloadUrl(apk);
-    expect(mirror, isNotNull);
-    expect(mirror, startsWith(downloadMirrorPrefixes.first));
-    expect(mirror!.endsWith(apk), isTrue);
+  test('加速节点：直连不加前缀、镜像加前缀、未知节点回退默认', () {
+    const String apk = 'https://github.com/o/r/releases/download/v1.0.0/x.apk';
+    final GithubProxy direct = proxyById('direct');
+    final GithubProxy mirror = proxyById('gh-proxy');
 
-    expect(acceleratedDownloadUrl('https://example.com/x.apk'), isNull);
+    expect(applyDownloadProxy(apk, proxy: direct), apk);
+    expect(applyDownloadProxy(apk, proxy: mirror), mirror.prefix + apk);
+    expect(applyDownloadProxy('https://example.com/x.apk', proxy: mirror),
+        'https://example.com/x.apk');
+    // WHY: 节点下架后旧存档里的 id 可能不存在，必须回退默认节点而不是抛异常
+    expect(proxyById(null).id, defaultDownloadProxyId);
+    expect(proxyById('已下架节点').id, defaultDownloadProxyId);
+  });
+
+  test('加速节点选择会持久化，重启后仍然生效', () async {
+    final _FakeRepository repo = _FakeRepository();
+    final AppState state = AppState(repo);
+    await state.load();
+    expect(state.downloadProxyId, defaultDownloadProxyId);
+
+    await state.setDownloadProxy('direct');
+    final AppState reloaded = AppState(repo);
+    await reloaded.load();
+    expect(reloaded.downloadProxyId, 'direct');
   });
 
   test('只有更高版本才提示，已忽略的版本不再提示', () {

@@ -246,6 +246,20 @@ class _RecipesPageState extends State<RecipesPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                if (dish.imagePath != null) ...<Widget>[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 176,
+                      child: LocalDishPhoto(
+                        path: dish.imagePath,
+                        fallback: const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   children: <Widget>[
                     DishThumb(dish: dish, size: 54),
@@ -342,6 +356,74 @@ class _RecipesPageState extends State<RecipesPage> {
                     ],
                   ),
                 ),
+                if (dish.steps.isNotEmpty) ...<Widget>[
+                  const SectionHeader(title: '步骤'),
+                  AppCard(
+                    child: Column(
+                      children: <Widget>[
+                        for (int i = 0; i < dish.steps.length; i++) ...<Widget>[
+                          if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Container(
+                                  width: 22,
+                                  height: 22,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: p.chip,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text('${i + 1}',
+                                      style: TextStyle(fontSize: 11, color: p.sub)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        dish.steps[i].text,
+                                        style: TextStyle(fontSize: 13, height: 1.6, color: p.text),
+                                      ),
+                                      if (dish.steps[i].minutes != null) ...<Widget>[
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: <Widget>[
+                                            Icon(Icons.timer_outlined, size: 12, color: p.sub),
+                                            const SizedBox(width: 3),
+                                            Text('约 ${dish.steps[i].minutes} 分钟',
+                                                style: TextStyle(fontSize: 11, color: p.sub)),
+                                          ],
+                                        ),
+                                      ],
+                                      if (dish.steps[i].imagePath != null) ...<Widget>[
+                                        const SizedBox(height: 8),
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(10),
+                                          child: SizedBox(
+                                            width: double.infinity,
+                                            height: 140,
+                                            child: LocalDishPhoto(
+                                              path: dish.steps[i].imagePath,
+                                              fallback: const SizedBox.shrink(),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
                 if (dish.tags.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 14),
                   Wrap(

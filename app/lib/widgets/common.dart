@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import '../core/services/image_store.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_theme.dart';
 import '../data/models/dish.dart';
@@ -79,7 +82,7 @@ class TagChip extends StatelessWidget {
   }
 }
 
-/// 菜品缩略图：用分类色块 + 图标代替图片，避免引入资源依赖。
+/// 菜品缩略图：有封面图显示图片，否则回退到分类色块 + 图标。
 class DishThumb extends StatelessWidget {
   const DishThumb({super.key, required this.dish, this.size = 46});
 
@@ -103,11 +106,49 @@ class DishThumb extends StatelessWidget {
       DishCategory.staple => Icons.rice_bowl_outlined,
       DishCategory.other => Icons.restaurant_outlined,
     };
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Icon(icon, size: size * 0.44, color: fg),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: LocalDishPhoto(
+          path: dish.imagePath,
+          fallback: DecoratedBox(
+            decoration: BoxDecoration(color: bg),
+            child: Icon(icon, size: size * 0.44, color: fg),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 本地菜谱图片：文件存在才读盘，缺失/损坏时显示 [fallback]。
+///
+/// WHY: 换机导入 JSON 后图片路径可能整体失效，
+/// 统一在这里兜底，避免每个使用点都写 errorBuilder。
+class LocalDishPhoto extends StatelessWidget {
+  const LocalDishPhoto({
+    super.key,
+    required this.path,
+    required this.fallback,
+  });
+
+  final String? path;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ImageStore.existsSync(path)) {
+      return fallback;
+    }
+    return Image.file(
+      File(path!),
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      // WHY: 文件可能被外部删除或损坏，解码失败时退回占位，不能抛红屏
+      errorBuilder: (BuildContext _, Object _, StackTrace? _) => fallback,
     );
   }
 }

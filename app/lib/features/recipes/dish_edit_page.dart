@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/dish_tags.dart';
+import '../../core/services/image_store.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/dish.dart';
+import '../../widgets/common.dart';
 
 /// 菜谱编辑页：新建与编辑共用。
 ///
@@ -37,12 +40,15 @@ class _IngredientInput {
 }
 
 class _StepInput {
-  _StepInput({String text = '', String minutes = ''})
+  _StepInput({String text = '', String minutes = '', this.imagePath})
       : textController = TextEditingController(text: text),
         minutesController = TextEditingController(text: minutes);
 
   final TextEditingController textController;
   final TextEditingController minutesController;
+
+  /// 该步骤配图路径，编辑中可变。
+  String? imagePath;
 
   int? get minutes {
     final int? value = int.tryParse(minutesController.text.trim());
@@ -72,6 +78,15 @@ class _DishEditPageState extends State<DishEditPage> {
   late Set<String> _selectedTags;
   late List<_IngredientInput> _ingredients;
   late List<_StepInput> _steps;
+
+  /// 封面图路径。
+  String? _coverPath;
+
+  /// 本次编辑新选入的图片，用于「取消编辑」时清理未保存的文件。
+  final Set<String> _pickedImages = <String>{};
+
+  /// 已保存：dispose 时不再清理新图片。
+  bool _saved = false;
 
   static const List<String> _difficulties = <String>['简单', '中等', '较难'];
 
@@ -105,12 +120,14 @@ class _DishEditPageState extends State<DishEditPage> {
             .toList();
 
     final List<DishStep> steps = dish?.steps ?? const <DishStep>[];
+    _coverPath = dish?.imagePath;
     _steps = steps.isEmpty
         ? <_StepInput>[_StepInput()]
         : steps
             .map((DishStep step) => _StepInput(
                   text: step.text,
                   minutes: step.minutes?.toString() ?? '',
+                  imagePath: step.imagePath,
                 ))
             .toList();
   }
@@ -126,6 +143,12 @@ class _DishEditPageState extends State<DishEditPage> {
     }
     for (final _StepInput step in _steps) {
       step.dispose();
+    }
+    // WHY: 没点保存就退出时，本次新选入的图片永远不会被引用，留着只会占空间
+    if (!_saved) {
+      for (final String path in _pickedImages) {
+        ImageStore.remove(path);
+      }
     }
     super.dispose();
   }
@@ -156,6 +179,9 @@ class _DishEditPageState extends State<DishEditPage> {
               validator: (String? value) =>
                   (value == null || value.trim().isEmpty) ? '菜名不能为空' : null,
             ),
+            const SizedBox(height: 16),
+            _label(context, '封面图'),
+            _buildCoverPicker(context),
             const SizedBox(height: 16),
             _label(context, '分类'),
             Wrap(
@@ -308,6 +334,8 @@ class _DishEditPageState extends State<DishEditPage> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 6),
+                          _buildStepPhoto(context, _steps[i]),
                         ],
                       ),
                     ),
@@ -415,6 +443,191 @@ class _DishEditPageState extends State<DishEditPage> {
     );
   }
 
+  /// 封面图选择区：无图时是虚线风格的添加位，有图则显示预览并可删除。
+  Widget _buildCoverPicker(BuildContext context) {
+    final AppPalette p = context.palette;
+    final bool hasImage = _coverPath != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        GestureDetector(
+          onTap: _pickCover,
+          child: Container(
+            width: double.infinity,
+            height: 150,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: p.chip,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.border),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                LocalDishPhoto(
+                  path: _coverPath,
+                  fallback: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Icon(Icons.add_photo_alternate_outlined, size: 26, color: p.sub),
+                      const SizedBox(height: 6),
+                      Text('添加封面图', style: TextStyle(fontSize: 12, color: p.sub)),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      hasImage ? '点击更换' : '支持拍照或相册',
+                      style: const TextStyle(fontSize: 10.5, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (hasImage)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _removeCover,
+              icon: const Icon(Icons.delete_outline, size: 15),
+              label: const Text('移除封面', style: TextStyle(fontSize: 12)),
+              style: TextButton.styleFrom(
+                foregroundColor: p.danger,
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 单个步骤的配图位：40×40 缩略图，未配图时显示加号。
+  Widget _buildStepPhoto(BuildContext context, _StepInput step) {
+    final AppPalette p = context.palette;
+    final bool hasImage = step.imagePath != null;
+    return Row(
+      children: <Widget>[
+        GestureDetector(
+          onTap: () async {
+            final String? path = await _pickImage();
+            if (path != null && mounted) {
+              setState(() => step.imagePath = path);
+            }
+          },
+          child: Container(
+            width: 40,
+            height: 40,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: p.chip,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: p.border),
+            ),
+            child: LocalDishPhoto(
+              path: step.imagePath,
+              fallback: Icon(Icons.add_a_photo_outlined, size: 15, color: p.sub),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        if (hasImage)
+          InkWell(
+            onTap: () => _removeStepPhoto(step),
+            child: Text('移除配图', style: TextStyle(fontSize: 10.5, color: p.danger)),
+          )
+        else
+          Text('给这一步配张图（可选）', style: TextStyle(fontSize: 10.5, color: p.sub)),
+      ],
+    );
+  }
+
+  /// 弹出图片来源选择：拍照 / 相册。
+  Future<String?> _pickImage() async {
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (BuildContext sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('拍照', style: TextStyle(fontSize: 14)),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('从相册选择', style: TextStyle(fontSize: 14)),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) {
+      return null;
+    }
+    final String? path = await ImageStore.pickAndSave(source: source);
+    if (path == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('未能获取图片，请检查相机/相册权限后重试')),
+        );
+      }
+      return null;
+    }
+    _pickedImages.add(path);
+    return path;
+  }
+
+  Future<void> _pickCover() async {
+    final String? path = await _pickImage();
+    if (path == null || !mounted) {
+      return;
+    }
+    final String? old = _coverPath;
+    setState(() => _coverPath = path);
+    if (old != null) {
+      _disposeImage(old);
+    }
+  }
+
+  void _removeCover() {
+    final String? old = _coverPath;
+    setState(() => _coverPath = null);
+    if (old != null) {
+      _disposeImage(old);
+    }
+  }
+
+  void _removeStepPhoto(_StepInput step) {
+    final String? old = step.imagePath;
+    setState(() => step.imagePath = null);
+    if (old != null) {
+      _disposeImage(old);
+    }
+  }
+
+  /// 删除不再引用的图片：本次新选的立即删，原有图片留到保存时统一清理。
+  ///
+  /// WHY: 编辑中移除后又点取消，原菜谱仍引用旧图，提前删会造成图片丢失。
+  void _disposeImage(String path) {
+    if (_pickedImages.remove(path)) {
+      ImageStore.remove(path);
+    }
+  }
+
   Widget _label(BuildContext context, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -467,16 +680,43 @@ class _DishEditPageState extends State<DishEditPage> {
       spicy: _spicy,
       tags: tags,
       ingredients: ingredients,
+      imagePath: _coverPath,
       steps: _steps
           .where((_StepInput step) => step.textController.text.trim().isNotEmpty)
           .map((_StepInput step) => DishStep(
                 step.textController.text.trim(),
                 minutes: step.minutes,
+                imagePath: step.imagePath,
               ))
           .toList(),
     );
 
+    _saved = true;
+    _cleanupUnusedOriginals(dish);
     Navigator.of(context).pop(dish);
+  }
+
+  /// 删除被替换/移除的旧图片文件（只处理应用目录内的图）。
+  ///
+  /// WHY: 不清理的话，每次换封面都会在私有目录留一份孤儿文件，占用逐年累积。
+  void _cleanupUnusedOriginals(Dish saved) {
+    final Dish? original = widget.original;
+    if (original == null) {
+      return;
+    }
+    final Set<String> keep = <String>{
+      if (saved.imagePath != null) saved.imagePath!,
+      for (final DishStep step in saved.steps)
+        if (step.imagePath != null) step.imagePath!,
+    };
+    final Set<String> before = <String>{
+      if (original.imagePath != null) original.imagePath!,
+      for (final DishStep step in original.steps)
+        if (step.imagePath != null) step.imagePath!,
+    };
+    for (final String path in before.difference(keep)) {
+      ImageStore.remove(path);
+    }
   }
 }
 

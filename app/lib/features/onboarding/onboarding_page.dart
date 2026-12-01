@@ -26,6 +26,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
   late Set<String> _dislikes;
   bool _saving = false;
 
+  /// 用户自填的忌口（不在常用列表里的那些），单独成一组渲染。
+  List<String> get _customDislikes =>
+      _dislikes.where((String item) => !_commonDislikes.contains(item)).toList();
+
   @override
   void initState() {
     super.initState();
@@ -110,15 +114,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             }
                           }),
                         ),
-                      ActionChip(
-                        label: Text(
-                          '其他',
-                          style: TextStyle(fontSize: 12, color: p.accent),
+                      // WHY: 自定义忌口不在常用列表里，必须单独渲染，
+                      // 否则用户添加后看不到任何反馈（以为没生效）
+                      for (final String keyword in _customDislikes)
+                        _ChoicePill(
+                          label: keyword,
+                          selected: true,
+                          removable: true,
+                          onTap: () => setState(() => _dislikes.remove(keyword)),
                         ),
-                        backgroundColor: p.accentSoft,
-                        side: BorderSide(color: p.accentSoft),
-                        onPressed: _addCustomDislike,
-                      ),
+                      _AddPill(onTap: _addCustomDislike),
                     ],
                   ),
                 ],
@@ -174,6 +179,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
     if (value == null || value.isEmpty || !mounted) {
       return;
     }
+    // WHY: 重复添加会让胶囊出现两个一样的内容，直接忽略
+    if (_dislikes.contains(value)) {
+      return;
+    }
     setState(() => _dislikes.add(value));
   }
 
@@ -224,11 +233,15 @@ class _ChoicePill extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.removable = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// 自定义项右侧带 × ，提示「点一下可移除」。
+  final bool removable;
 
   @override
   Widget build(BuildContext context) {
@@ -243,12 +256,53 @@ class _ChoicePill extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: selected ? p.primary : p.border),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: selected ? p.onPrimary : p.sub,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: selected ? p.onPrimary : p.sub,
+              ),
+            ),
+            if (removable) ...<Widget>[
+              const SizedBox(width: 4),
+              Icon(Icons.close, size: 12, color: p.onPrimary),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「其他」入口：与忌口胶囊同尺寸、同圆角，避免看起来像另一套控件。
+class _AddPill extends StatelessWidget {
+  const _AddPill({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: p.accentSoft,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: p.accent.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.add, size: 13, color: p.accent),
+            const SizedBox(width: 4),
+            Text('其他', style: TextStyle(fontSize: 12, color: p.accent)),
+          ],
         ),
       ),
     );
