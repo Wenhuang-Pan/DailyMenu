@@ -34,6 +34,8 @@ class AppState extends ChangeNotifier {
   bool _onboarded = false;
   String? _skippedVersion;
   String _downloadProxyId = defaultDownloadProxyId;
+  int? _updateDownloadId;
+  String? _updateDownloadVersion;
 
   bool get ready => _ready;
 
@@ -52,6 +54,14 @@ class AppState extends ChangeNotifier {
   /// 更新下载加速节点 id，未知值由 [proxyById] 回退到默认节点。
   String get downloadProxyId => _downloadProxyId;
 
+  /// 上次创建的系统下载任务 ID，未在进行中时为 null。
+  ///
+  /// WHY: 系统下载独立于应用进程，进程被杀后重开应用要靠该 ID 恢复进度/安装入口。
+  int? get updateDownloadId => _updateDownloadId;
+
+  /// 该下载任务对应的目标版本号，用于判断旧任务是否仍然适用。
+  String? get updateDownloadVersion => _updateDownloadVersion;
+
   List<Dish> get dishes => List<Dish>.unmodifiable(_dishes);
 
   int get servings => _servings;
@@ -69,6 +79,14 @@ class AppState extends ChangeNotifier {
     _onboarded = settings['onboarded'] == true;
     _skippedVersion = settings['skippedVersion'] as String?;
     _downloadProxyId = settings['downloadProxyId'] as String? ?? defaultDownloadProxyId;
+    final int? savedDownloadId = (settings['updateDownloadId'] as num?)?.toInt();
+    final String? savedDownloadVersion = settings['updateDownloadVersion'] as String?;
+    // WHY: 缺任一项都无法恢复下载现场，脏存档按「无下载任务」处理
+    _updateDownloadId = savedDownloadId != null && savedDownloadId > 0 ? savedDownloadId : null;
+    _updateDownloadVersion =
+        _updateDownloadId != null && (savedDownloadVersion ?? '').isNotEmpty
+            ? savedDownloadVersion
+            : null;
     _themeMode = ThemeMode.values.firstWhere(
       (ThemeMode m) => m.name == settings['themeMode'],
       orElse: () => ThemeMode.system,
@@ -609,6 +627,35 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 保存系统下载任务 ID 与目标版本号，供重开应用时恢复下载现场。
+  ///
+  /// @param id 系统下载任务 ID，必须为正数
+  /// @param version 下载的目标版本号，空串时忽略本次保存
+  /// @return 持久化完成的 Future
+  Future<void> savePendingDownload(int id, String version) async {
+    final String text = version.trim();
+    if (id <= 0 || text.isEmpty) {
+      return;
+    }
+    _updateDownloadId = id;
+    _updateDownloadVersion = text;
+    await _persistSettings();
+    notifyListeners();
+  }
+
+  /// 清理已失效（完成、失败或取消）的系统下载任务记录。
+  ///
+  /// @return 持久化完成的 Future；无记录时不做任何事
+  Future<void> clearPendingDownload() async {
+    if (_updateDownloadId == null && _updateDownloadVersion == null) {
+      return;
+    }
+    _updateDownloadId = null;
+    _updateDownloadVersion = null;
+    await _persistSettings();
+    notifyListeners();
+  }
+
   String exportData() => _repo.exportJson();
 
   /// 完成首次引导：保存人数与忌口，并重排本周避免命中新忌口。
@@ -658,6 +705,8 @@ class AppState extends ChangeNotifier {
       'onboarded': _onboarded,
       'skippedVersion': _skippedVersion,
       'downloadProxyId': _downloadProxyId,
+      'updateDownloadId': _updateDownloadId,
+      'updateDownloadVersion': _updateDownloadVersion,
       'themeMode': _themeMode.name,
       'checked': _checked.toList(),
       'manualShopping': _manualShopping
